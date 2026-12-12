@@ -405,7 +405,7 @@ export function SurveyScreen() {
                 ))}
               </View>
               {data.goal ? (
-                <View onLayout={markSection('frequency')}>
+                <View onLayout={markSection('frequency')} style={styles.block}>
                   <AppText variant="title" style={{ marginTop: space[20] }}>
                     일주일에 몇 번 운동 하시나요?
                   </AppText>
@@ -562,6 +562,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   content: { paddingTop: space[16], gap: space[12] },
+  block: { gap: space[16] },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

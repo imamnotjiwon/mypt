@@ -15,21 +15,24 @@ type Props = {
   characterSource: ImageSourcePropType;
   characterId: CharacterId;
   header: ReactNode;
+  /** 이 화면에서만 작은 캐릭터를 키울 때. 홈의 햄스터처럼 에셋은 작아도 히어로에서는 크게. */
+  minBodyScale?: number;
 };
 
-export function CharacterHero({ characterSource, characterId, header }: Props) {
+export function CharacterHero({ characterSource, characterId, header, minBodyScale }: Props) {
   const { top } = useAppInsets();
   const s = useDesignScale();
   const character = getCharacter(characterId);
-  const scale = character.bodyScale;
+  const scale = Math.max(character.bodyScale, minBodyScale ?? character.bodyScale);
   const charW = Math.round(CHAR_W * scale * s);
   const charH = Math.round(CHAR_H * scale * s);
   const nudge = Math.round(charW * (character.nudgeX ?? 0));
+  const extra = Math.round(CHAR_H * Math.max(0, scale - character.bodyScale) * s);
   // 작은 캐릭터(햄스터 등)는 바닥 기준이라 너무 낮아 보이므로 살짝 올림
   const lift = Math.round(Math.max(0, 1 - scale) * 64 * s);
 
   return (
-    <View style={[styles.section, { height: Math.round(244 * s) + top + DROP }]}>
+    <View style={[styles.section, { height: Math.round(244 * s) + top + DROP + extra }]}>
       <View style={styles.bgClip} pointerEvents="none">
         <Image source={HERO} style={styles.bg} resizeMode="cover" />
         <Image source={HERO} style={[styles.bg, { top: DROP }]} resizeMode="cover" />

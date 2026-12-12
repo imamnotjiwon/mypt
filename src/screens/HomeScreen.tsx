@@ -79,6 +79,7 @@ export function HomeScreen() {
           <CharacterHero
             characterSource={heroBodySource(characterId, equippedItem)}
             characterId={characterId}
+            minBodyScale={1}
             header={
               <ScreenHeader
                 nickname={nickname}
