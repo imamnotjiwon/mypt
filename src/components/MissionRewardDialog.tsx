@@ -131,10 +131,8 @@ const styles = StyleSheet.create({
     marginBottom: space[8],
   },
   hero: {
-    width: '92%',
-    maxWidth: 300,
-    height: '100%',
-    maxHeight: 300,
+    width: 188,
+    height: 200,
   },
   rewards: { flexDirection: 'row', gap: space[8], width: '100%' },
   reward: {

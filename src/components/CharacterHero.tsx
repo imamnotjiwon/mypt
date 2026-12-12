@@ -27,12 +27,11 @@ export function CharacterHero({ characterSource, characterId, header, minBodySca
   const charW = Math.round(CHAR_W * scale * s);
   const charH = Math.round(CHAR_H * scale * s);
   const nudge = Math.round(charW * (character.nudgeX ?? 0));
-  const extra = Math.round(CHAR_H * Math.max(0, scale - character.bodyScale) * s);
-  // 작은 캐릭터(햄스터 등)는 바닥 기준이라 너무 낮아 보이므로 살짝 올림
-  const lift = Math.round(Math.max(0, 1 - scale) * 64 * s);
+  // 히어로 칸 높이는 그대로 두고, 캐릭터만 칸 안에서 키운다.
+  const lift = Math.round(Math.max(0, 1 - scale) * 36 * s);
 
   return (
-    <View style={[styles.section, { height: Math.round(244 * s) + top + DROP + extra }]}>
+    <View style={[styles.section, { height: Math.round(244 * s) + top + DROP }]}>
       <View style={styles.bgClip} pointerEvents="none">
         <Image source={HERO} style={styles.bg} resizeMode="cover" />
         <Image source={HERO} style={[styles.bg, { top: DROP }]} resizeMode="cover" />
