@@ -3,7 +3,6 @@
     {
       "id": "0f5bbf9f-3026-4cad-bab2-681b9b197279",
       "username": "jiwon01",
-      "passwordHash": "635c3f07dcc0e0d012f447cf617ea4c5:de9ee4a237e199208573fc7377c3d2e5d4031d27a8897cf9362cc2ff4dbe6032",
       "nickname": "지원",
       "nicknameChanges": 0,
       "coins": 4300,
@@ -78,13 +77,11 @@
       "weeklyBonusWeek": "",
       "friendIds": [
         "1111"
-      ],
-      "token": null
+      ]
     },
     {
       "id": "1111",
       "username": "byeol01",
-      "passwordHash": "635c3f07dcc0e0d012f447cf617ea4c5:de9ee4a237e199208573fc7377c3d2e5d4031d27a8897cf9362cc2ff4dbe6032",
       "nickname": "별",
       "nicknameChanges": 0,
       "coins": 5200,
@@ -159,8 +156,7 @@
       "weeklyBonusWeek": "",
       "friendIds": [
         "0f5bbf9f-3026-4cad-bab2-681b9b197279"
-      ],
-      "token": null
+      ]
     }
   ],
   "posts": [],

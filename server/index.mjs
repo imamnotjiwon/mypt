@@ -104,10 +104,27 @@ let diskWritable = true;
 
 function loadSeedDb() {
   try {
-    return normalizeDb(JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')));
+    const seeded = normalizeDb(JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')));
+    // Do not ship usable password hashes in the repo; assign opaque hashes at boot.
+    // Operators set a password via the in-app flow (or a future locked reset).
+    for (const user of seeded.users) {
+      user.passwordHash = hashPassword(crypto.randomBytes(32).toString('hex'));
+      user.token = null;
+    }
+    return seeded;
   } catch {
     return emptyDb();
   }
+}
+
+function canViewPost(db, post, me) {
+  const visibility = post.visibility ?? 'public';
+  if (visibility !== 'friends') return true;
+  if (!me) return false;
+  if (post.authorId === me.id) return true;
+  const author = db.users.find((item) => item.id === post.authorId);
+  if (!author) return false;
+  return areFriends(me, author);
 }
 
 function loadDb() {
@@ -271,10 +288,21 @@ function send(res, status, body) {
   res.end(json);
 }
 
+const MAX_BODY_BYTES = 1_500_000;
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8');
       if (!raw) return resolve({});
@@ -393,6 +421,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: '닉네임은 1~12자로 입력해 주세요.' });
       }
       const db = loadDb();
+      if (db.users.length >= 200) {
+        return send(res, 503, { error: '지금은 새 계정을 만들 수 없어요.' });
+      }
       if (db.users.some((user) => user.username === username)) {
         return send(res, 409, { error: '이미 사용 중인 아이디예요.' });
       }
@@ -520,6 +551,7 @@ const server = http.createServer(async (req, res) => {
       const tab = url.searchParams.get('tab');
       const posts = db.posts
         .filter((post) => (tab ? post.tab === tab : true))
+        .filter((post) => canViewPost(db, post, me))
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((post) => publicPost(post, me));
       return send(res, 200, { posts });
@@ -588,7 +620,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === postLikeMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       post.likedBy = toggleId(post.likedBy, user.id);
       post.updatedAt = Date.now();
@@ -602,7 +634,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === commentsMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       if (req.method === 'GET') {
         return send(res, 200, { comments: post.commentItems.map((item) => publicComment(item, user)) });
@@ -635,7 +667,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === commentLikeMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       const item = post.commentItems.find((row) => row.id === commentLikeMatch[2]);
       if (!item) return send(res, 404, { error: '댓글을 찾을 수 없어요.' });
