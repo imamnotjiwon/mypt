@@ -1,0 +1,169 @@
+{
+  "users": [
+    {
+      "id": "0f5bbf9f-3026-4cad-bab2-681b9b197279",
+      "username": "jiwon01",
+      "passwordHash": "635c3f07dcc0e0d012f447cf617ea4c5:de9ee4a237e199208573fc7377c3d2e5d4031d27a8897cf9362cc2ff4dbe6032",
+      "nickname": "지원",
+      "nicknameChanges": 0,
+      "coins": 4300,
+      "level": 4,
+      "xp": 320,
+      "streakDays": 3,
+      "streakDate": "",
+      "characterId": "hamster",
+      "onboarded": true,
+      "firstLoginRewarded": true,
+      "survey": {
+        "age": "22",
+        "birthYear": "2003",
+        "birthMonth": "5",
+        "birthDay": "12",
+        "gender": "female",
+        "height": "162",
+        "weight": "52",
+        "goalWeight": "50",
+        "places": [
+          "home"
+        ],
+        "equipment": [
+          "none"
+        ],
+        "goal": "health",
+        "frequency": "3",
+        "workoutDays": [
+          "mon",
+          "wed",
+          "fri"
+        ],
+        "focus": [
+          "full"
+        ],
+        "cautions": [],
+        "noCautions": true,
+        "experience": "beginner"
+      },
+      "missions": [
+        {
+          "id": "water",
+          "title": "물 2L 마시기",
+          "current": 0,
+          "goal": 2,
+          "unit": "L",
+          "done": false
+        },
+        {
+          "id": "pushup",
+          "title": "푸쉬업 30회",
+          "current": 0,
+          "goal": 30,
+          "unit": "회",
+          "done": false
+        },
+        {
+          "id": "cardio",
+          "title": "유산소 30분",
+          "current": 0,
+          "goal": 30,
+          "unit": "분",
+          "done": false
+        }
+      ],
+      "missionsDate": "",
+      "ownedItems": [
+        "jacket"
+      ],
+      "equippedItem": "jacket",
+      "workoutLogs": [],
+      "weeklyBonusWeek": "",
+      "friendIds": [
+        "1111"
+      ],
+      "token": null
+    },
+    {
+      "id": "1111",
+      "username": "byeol01",
+      "passwordHash": "635c3f07dcc0e0d012f447cf617ea4c5:de9ee4a237e199208573fc7377c3d2e5d4031d27a8897cf9362cc2ff4dbe6032",
+      "nickname": "별",
+      "nicknameChanges": 0,
+      "coins": 5200,
+      "level": 5,
+      "xp": 110,
+      "streakDays": 5,
+      "streakDate": "",
+      "characterId": "otter",
+      "onboarded": true,
+      "firstLoginRewarded": true,
+      "survey": {
+        "age": "22",
+        "birthYear": "2003",
+        "birthMonth": "5",
+        "birthDay": "12",
+        "gender": "female",
+        "height": "158",
+        "weight": "48",
+        "goalWeight": "50",
+        "places": [
+          "home"
+        ],
+        "equipment": [
+          "none"
+        ],
+        "goal": "health",
+        "frequency": "3",
+        "workoutDays": [
+          "mon",
+          "wed",
+          "fri"
+        ],
+        "focus": [
+          "full"
+        ],
+        "cautions": [],
+        "noCautions": true,
+        "experience": "beginner"
+      },
+      "missions": [
+        {
+          "id": "water",
+          "title": "물 2L 마시기",
+          "current": 0,
+          "goal": 2,
+          "unit": "L",
+          "done": false
+        },
+        {
+          "id": "pushup",
+          "title": "푸쉬업 30회",
+          "current": 0,
+          "goal": 30,
+          "unit": "회",
+          "done": false
+        },
+        {
+          "id": "cardio",
+          "title": "유산소 30분",
+          "current": 0,
+          "goal": 30,
+          "unit": "분",
+          "done": false
+        }
+      ],
+      "missionsDate": "",
+      "ownedItems": [
+        "jacket"
+      ],
+      "equippedItem": "jacket",
+      "workoutLogs": [],
+      "weeklyBonusWeek": "",
+      "friendIds": [
+        "0f5bbf9f-3026-4cad-bab2-681b9b197279"
+      ],
+      "token": null
+    }
+  ],
+  "posts": [],
+  "friendRequests": [],
+  "chats": []
+}

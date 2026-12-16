@@ -8,6 +8,31 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4000);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'users.json');
+const SEED_FILE = path.join(DATA_DIR, 'seed.json');
+const PUBLIC_DIR = process.env.MYPT_PUBLIC_DIR
+  ? path.resolve(process.env.MYPT_PUBLIC_DIR)
+  : path.join(__dirname, 'public');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.map': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+};
 
 const defaultMissions = [
   { id: 'water', title: '물 2L 마시기', current: 0, goal: 2, unit: 'L', done: false },
@@ -51,27 +76,89 @@ function emptySurvey() {
   };
 }
 
+function emptyDb() {
+  return { users: [], posts: [], friendRequests: [], chats: [] };
+}
+
+function normalizeDb(db) {
+  if (!Array.isArray(db.users)) db.users = [];
+  if (!Array.isArray(db.posts)) db.posts = [];
+  if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
+  if (!Array.isArray(db.chats)) db.chats = [];
+  for (const user of db.users) {
+    if (!Array.isArray(user.friendIds)) user.friendIds = [];
+  }
+  for (const post of db.posts) {
+    if (!Array.isArray(post.likedBy)) post.likedBy = [];
+    if (!Array.isArray(post.commentItems)) post.commentItems = [];
+    for (const item of post.commentItems) {
+      if (!Array.isArray(item.likedBy)) item.likedBy = [];
+    }
+  }
+  return db;
+}
+
+function loadSeedDb() {
+  try {
+    return normalizeDb(JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')));
+  } catch {
+    return emptyDb();
+  }
+}
+
 function loadDb() {
   try {
-    const db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (!Array.isArray(db.users)) db.users = [];
-    if (!Array.isArray(db.posts)) db.posts = [];
-    if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
-    if (!Array.isArray(db.chats)) db.chats = [];
-    for (const user of db.users) {
-      if (!Array.isArray(user.friendIds)) user.friendIds = [];
-    }
-    for (const post of db.posts) {
-      if (!Array.isArray(post.likedBy)) post.likedBy = [];
-      if (!Array.isArray(post.commentItems)) post.commentItems = [];
-      for (const item of post.commentItems) {
-        if (!Array.isArray(item.likedBy)) item.likedBy = [];
+    const db = normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+    if (db.users.length === 0) {
+      const seeded = loadSeedDb();
+      if (seeded.users.length) {
+        saveDb(seeded);
+        return seeded;
       }
     }
     return db;
   } catch {
-    return { users: [], posts: [], friendRequests: [], chats: [] };
+    const seeded = loadSeedDb();
+    if (seeded.users.length) {
+      saveDb(seeded);
+      return seeded;
+    }
+    return emptyDb();
   }
+}
+
+function safePublicPath(urlPath) {
+  const decoded = decodeURIComponent(urlPath.split('?')[0] || '/');
+  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  const resolved = path.normalize(path.join(PUBLIC_DIR, relative));
+  if (!resolved.startsWith(PUBLIC_DIR)) return null;
+  return resolved;
+}
+
+function tryServeStatic(req, res, urlPath) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (!fs.existsSync(PUBLIC_DIR)) return false;
+
+  let filePath = safePublicPath(urlPath);
+  if (!filePath) return false;
+
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    // SPA fallback for client routes
+    filePath = path.join(PUBLIC_DIR, 'index.html');
+    if (!fs.existsSync(filePath)) return false;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const type = MIME[ext] || 'application/octet-stream';
+  const body = fs.readFileSync(filePath);
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': body.length,
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+  });
+  if (req.method !== 'HEAD') res.end(body);
+  else res.end();
+  return true;
 }
 
 function friendPreview(user) {
@@ -263,7 +350,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://localhost:${PORT}`);
 
   try {
-    if (req.method === 'GET' && (url.pathname === '/api/health' || url.pathname === '/')) {
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      return send(res, 200, { ok: true, static: fs.existsSync(PUBLIC_DIR) });
+    }
+
+    // Same-origin web bundle: serve Expo export for non-API routes
+    if (!url.pathname.startsWith('/api') && tryServeStatic(req, res, url.pathname)) {
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/') {
       return send(res, 200, { ok: true });
     }
 
@@ -750,7 +846,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Ensure exhibit demo accounts exist before accepting traffic
+loadDb();
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`mypt server http://localhost:${PORT}`);
   console.log(`phone / LAN   http://0.0.0.0:${PORT}`);
+  if (fs.existsSync(PUBLIC_DIR)) {
+    console.log(`web static    ${PUBLIC_DIR}`);
+  } else {
+    console.log('web static    (missing — run npm run build)');
+  }
 });

@@ -6,9 +6,21 @@ const API_URL_KEY = 'mypt.apiUrl';
 const REMOTE_CONFIG = 'https://imamnotjiwon.github.io/mypt/api-config.json';
 
 function resolveApiBase() {
-  if (Platform.OS === 'web') return 'http://localhost:4000';
   const fromEnv = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
   if (fromEnv) return fromEnv;
+
+  if (Platform.OS === 'web') {
+    // Production bundle is served by the same Node server as /api.
+    // Dev (`expo start --web`) still talks to the local API on :4000.
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname;
+      if (host && host !== 'localhost' && host !== '127.0.0.1') {
+        return window.location.origin.replace(/\/$/, '');
+      }
+    }
+    return 'http://localhost:4000';
+  }
+
   const extra = Constants.expoConfig?.extra?.apiUrl;
   if (typeof extra === 'string' && extra) return extra.replace(/\/$/, '');
   const hostUri = Constants.expoConfig?.hostUri;
@@ -22,7 +34,10 @@ function resolveApiBase() {
 let apiBase = resolveApiBase();
 
 export async function initApiBase() {
-  if (Platform.OS === 'web') return apiBase;
+  if (Platform.OS === 'web') {
+    apiBase = resolveApiBase();
+    return apiBase;
+  }
 
   // Dev/tunnel session: EXPO_PUBLIC_API_URL wins so phones off LAN
   // (and any Expo account) keep the live public API, not a stale Pages URL.
@@ -96,7 +111,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       },
     });
   } catch {
-    throw new Error('서버에 연결할 수 없어요. 컴퓨터에서 npm run server:public 을 실행해 주세요.');
+    throw new Error('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
   }
   const data = (await res.json().catch(() => ({}))) as T & ApiError;
   if (!res.ok) throw new Error(data.error || '요청에 실패했어요.');

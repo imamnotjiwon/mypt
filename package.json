@@ -30,9 +30,11 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start --web",
+    "start": "node server/index.mjs",
+    "start:web": "expo start --web",
     "start:app": "expo start",
     "start:go": "expo start --tunnel --go --clear",
+    "start:prod": "node server/index.mjs",
     "server": "node server/index.mjs",
     "server:public": "node scripts/public-server.mjs",
     "android": "expo start --android",
@@ -40,9 +42,10 @@
     "start:usb": "node scripts/android-usb.mjs --start-only",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build": "node scripts/build-web.mjs",
     "build:apk": "eas build -p android --profile preview",
     "build:ios:dev": "eas build -p ios --profile development",
-    "predeploy": "expo export -p web",
+    "predeploy": "EXPO_WEB_BASEURL=1 expo export -p web",
     "deploy": "gh-pages --nojekyll -d dist"
   },
   "private": true
