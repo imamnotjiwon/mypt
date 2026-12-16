@@ -98,6 +98,10 @@ function normalizeDb(db) {
   return db;
 }
 
+/** In-memory DB for exhibit hosting (disk may be read-only). */
+let memoryDb = null;
+let diskWritable = true;
+
 function loadSeedDb() {
   try {
     return normalizeDb(JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')));
@@ -107,24 +111,25 @@ function loadSeedDb() {
 }
 
 function loadDb() {
+  if (memoryDb) return memoryDb;
+
+  let db = null;
   try {
-    const db = normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
-    if (db.users.length === 0) {
-      const seeded = loadSeedDb();
-      if (seeded.users.length) {
-        saveDb(seeded);
-        return seeded;
-      }
-    }
-    return db;
+    db = normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+    if (db.users.length === 0) db = null;
   } catch {
-    const seeded = loadSeedDb();
-    if (seeded.users.length) {
-      saveDb(seeded);
-      return seeded;
-    }
-    return emptyDb();
+    db = null;
   }
+
+  if (!db) {
+    const seeded = loadSeedDb();
+    db = seeded.users.length ? seeded : emptyDb();
+  }
+
+  memoryDb = db;
+  // Best-effort persist on writable disks (local laptop); hosted deploys stay ephemeral.
+  saveDb(memoryDb);
+  return memoryDb;
 }
 
 function safePublicPath(urlPath) {
@@ -199,8 +204,18 @@ function ensureChat(db, a, b) {
 }
 
 function saveDb(db) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  memoryDb = db;
+  if (!diskWritable) return;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  } catch (err) {
+    diskWritable = false;
+    console.warn(
+      'mypt: data directory is not writable — using in-memory store for this process (exhibit/demo OK; resets on restart).',
+      err && err.message ? err.message : err,
+    );
+  }
 }
 
 function hashPassword(password) {
@@ -852,6 +867,7 @@ loadDb();
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`mypt server http://localhost:${PORT}`);
   console.log(`phone / LAN   http://0.0.0.0:${PORT}`);
+  console.log(`data store    ${diskWritable ? DATA_FILE : 'in-memory (ephemeral)'}`);
   if (fs.existsSync(PUBLIC_DIR)) {
     console.log(`web static    ${PUBLIC_DIR}`);
   } else {
