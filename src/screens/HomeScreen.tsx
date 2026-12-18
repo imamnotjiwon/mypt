@@ -11,6 +11,7 @@ import { WaterMissionDialog } from '../components/WaterMissionDialog';
 import { MissionRow } from '../components/MissionRow';
 import { getCharacter } from '../data/characters';
 import { heroBodySource } from '../data/outfit';
+import { XP_PER_LEVEL } from '../data/progress';
 import { WEEKLY_MISSION_HINT } from '../data/weekly';
 import * as api from '../api';
 import { useAppInsets } from '../hooks/useAppInsets';
@@ -98,10 +99,10 @@ export function HomeScreen() {
                   LEVEL {level}
                 </AppText>
                 <AppText variant="caption" style={styles.muted}>
-                  {xp} / 1000 XP
+                  {xp} / {XP_PER_LEVEL} XP
                 </AppText>
               </View>
-              <ProgressBar value={xp / 1000} useGradient />
+              <ProgressBar value={xp / XP_PER_LEVEL} useGradient />
             </View>
 
             <View style={styles.card}>
@@ -262,7 +263,7 @@ export function HomeScreen() {
         <MissionRewardDialog
           character={character.body}
           coinReward={water?.coinReward ?? 200}
-          xpReward={water?.xpReward ?? 80}
+          xpReward={water?.xpReward ?? 120}
           level={level}
           currentXp={xp}
           xpAlreadyApplied

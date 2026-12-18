@@ -4,6 +4,7 @@ import { CharacterId } from '../data/characters';
 import { DailyMission, isRolledMission, pickDailyMissions, todayKey, yesterdayKey } from '../data/missions';
 import { defaultWorkoutDays } from '../data/schedule';
 import { liveStreakDays } from '../data/streak';
+import { XP_PER_LEVEL } from '../data/progress';
 import { currentWeekKey, WEEKLY_BONUS_COINS, WEEKLY_BONUS_XP, WEEKLY_STEPS_GOAL } from '../data/weekly';
 import { WorkoutDay, dayFromMissions, daysInWeek, isWorkoutDay, sumDays, upsertWorkoutDay } from '../data/workoutLog';
 import { useSteps } from '../hooks/useSteps';
@@ -144,10 +145,10 @@ function resolveDailyMissions(user: api.RemoteUser, nextSurvey: SurveyData, loca
 const AppContext = createContext<AppState | null>(null);
 
 function applyXp(current: number, add: number, bumpLevel: () => void) {
-  const next = current + add;
-  if (next >= 1000) {
+  let next = current + add;
+  while (next >= XP_PER_LEVEL) {
     bumpLevel();
-    return next - 1000;
+    next -= XP_PER_LEVEL;
   }
   return next;
 }
@@ -549,7 +550,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (done) {
               cleared = true;
               setCoins((c) => c + (mission.coinReward || 200));
-              setXp((x) => applyXp(x, mission.xpReward || 80, () => setLevel((lv) => lv + 1)));
+              setXp((x) => applyXp(x, mission.xpReward || 120, () => setLevel((lv) => lv + 1)));
               bumpStreak();
             }
             return { ...mission, current, done };
