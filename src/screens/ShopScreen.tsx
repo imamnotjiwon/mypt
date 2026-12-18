@@ -36,10 +36,10 @@ const CATALOG: Item[] = [
   { id: 'shorts-navy', price: 1500, image: require('../../assets/shop/item-b.png'), category: '바지' },
   { id: 'tee-blue', price: 1000, image: require('../../assets/shop/tee-blue.png'), category: '상의' },
   { id: 'tank', price: 2000, image: require('../../assets/shop/tank.png'), category: '상의' },
-  { id: 'cap', price: 2500, image: require('../../assets/shop/item-a.png'), category: '모자' },
-  { id: 'beanie', price: 1800, isNew: true, image: require('../../assets/shop/item-a.png'), category: '모자' },
-  { id: 'band', price: 1200, image: require('../../assets/shop/item-c.png'), category: '악세서리' },
-  { id: 'watch', price: 3200, image: require('../../assets/shop/item-c.png'), category: '악세서리' },
+  { id: 'cap', price: 2500, image: require('../../assets/shop/cap.png'), category: '모자' },
+  { id: 'beanie', price: 1800, isNew: true, image: require('../../assets/shop/beanie.png'), category: '모자' },
+  { id: 'band', price: 1200, image: require('../../assets/shop/band.png'), category: '악세서리' },
+  { id: 'watch', price: 3200, image: require('../../assets/shop/watch.png'), category: '악세서리' },
 ];
 
 export function ShopScreen() {
@@ -47,7 +47,8 @@ export function ShopScreen() {
   const { navInset } = useAppInsets();
   const s = useDesignScale();
   const thumb = Math.round(96 * s);
-  const thumbImg = Math.round(84 * s);
+  // Keep icon fill close to the cell so sheet-cropped assets match jacket/tee scale
+  const thumbImg = Math.round(90 * s);
   const character = getCharacter(characterId);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category>('전체');
