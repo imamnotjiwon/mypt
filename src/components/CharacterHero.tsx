@@ -15,17 +15,21 @@ type Props = {
   characterSource: ImageSourcePropType;
   characterId: CharacterId;
   header: ReactNode;
+  /** Multiplier for the character sprite only (hero frame/bg stay fixed). */
+  characterScale?: number;
 };
 
-export function CharacterHero({ characterSource, characterId, header }: Props) {
+export function CharacterHero({ characterSource, characterId, header, characterScale = 1 }: Props) {
   const { top } = useAppInsets();
   const s = useDesignScale();
   const character = getCharacter(characterId);
   const scale = character.bodyScale;
-  const charW = Math.round(CHAR_W * scale * s);
-  const charH = Math.round(CHAR_H * scale * s);
+  const drawScale = scale * characterScale;
+  const charW = Math.round(CHAR_W * drawScale * s);
+  const charH = Math.round(CHAR_H * drawScale * s);
   const nudge = Math.round(charW * (character.nudgeX ?? 0));
   // 작은 캐릭터(햄스터 등)는 바닥 기준이라 너무 낮아 보이므로 살짝 올림
+  // lift는 원래 bodyScale 기준 — 프레임 높이를 바꾸지 않기 위함
   const lift = Math.round(Math.max(0, 1 - scale) * 64 * s);
 
   return (
