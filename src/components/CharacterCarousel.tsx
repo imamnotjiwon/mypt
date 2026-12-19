@@ -8,10 +8,9 @@ import {
   Pressable,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Character, CHARACTERS } from '../data/characters';
-import { useDesignScale } from '../hooks/useDesignScale';
+import { useDesignScale, useFrameWidth } from '../hooks/useDesignScale';
 import { FloorShadow } from './FloorShadow';
 
 type Props = {
@@ -62,7 +61,8 @@ export function CharacterCarousel({ index, onIndexChange }: Props) {
   const onChangeRef = useRef(onIndexChange);
   const suppress = useRef(false);
   const s = useDesignScale();
-  const { width: screenW } = useWindowDimensions();
+  // Web runs inside PhoneShell (402); window width would pad characters off-screen.
+  const frameW = useFrameWidth();
 
   indexRef.current = index;
   onChangeRef.current = onIndexChange;
@@ -70,7 +70,7 @@ export function CharacterCarousel({ index, onIndexChange }: Props) {
   const cellW = Math.round(148 * s);
   const gap = Math.round(36 * s);
   const stride = cellW + gap;
-  const sidePad = Math.max(0, (screenW - cellW) / 2);
+  const sidePad = Math.max(0, (frameW - cellW) / 2);
 
   const scrollTo = useCallback(
     (i: number, animated: boolean) => {

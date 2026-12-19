@@ -7,6 +7,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+server/public/
 expo-env.d.ts
 
 # Native
@@ -33,8 +34,9 @@ yarn-error.*
 # local env files
 .env*.local
 
-# local auth data
+# local auth data (keep committed seed for exhibit deploy)
 server/data/*.json
+!server/data/seed.json
 
 # typescript
 *.tsbuildinfo
@@ -45,3 +47,4 @@ server/data/*.json
 
 # public tunnel publish folder
 .api-publish/
+android/

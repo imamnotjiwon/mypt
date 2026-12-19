@@ -8,6 +8,31 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4000);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'users.json');
+const SEED_FILE = path.join(DATA_DIR, 'seed.json');
+const PUBLIC_DIR = process.env.MYPT_PUBLIC_DIR
+  ? path.resolve(process.env.MYPT_PUBLIC_DIR)
+  : path.join(__dirname, 'public');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.map': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+};
 
 const defaultMissions = [
   { id: 'water', title: '물 2L 마시기', current: 0, goal: 2, unit: 'L', done: false },
@@ -51,27 +76,111 @@ function emptySurvey() {
   };
 }
 
-function loadDb() {
-  try {
-    const db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    if (!Array.isArray(db.users)) db.users = [];
-    if (!Array.isArray(db.posts)) db.posts = [];
-    if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
-    if (!Array.isArray(db.chats)) db.chats = [];
-    for (const user of db.users) {
-      if (!Array.isArray(user.friendIds)) user.friendIds = [];
-    }
-    for (const post of db.posts) {
-      if (!Array.isArray(post.likedBy)) post.likedBy = [];
-      if (!Array.isArray(post.commentItems)) post.commentItems = [];
-      for (const item of post.commentItems) {
-        if (!Array.isArray(item.likedBy)) item.likedBy = [];
-      }
-    }
-    return db;
-  } catch {
-    return { users: [], posts: [], friendRequests: [], chats: [] };
+function emptyDb() {
+  return { users: [], posts: [], friendRequests: [], chats: [] };
+}
+
+function normalizeDb(db) {
+  if (!Array.isArray(db.users)) db.users = [];
+  if (!Array.isArray(db.posts)) db.posts = [];
+  if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
+  if (!Array.isArray(db.chats)) db.chats = [];
+  for (const user of db.users) {
+    if (!Array.isArray(user.friendIds)) user.friendIds = [];
   }
+  for (const post of db.posts) {
+    if (!Array.isArray(post.likedBy)) post.likedBy = [];
+    if (!Array.isArray(post.commentItems)) post.commentItems = [];
+    for (const item of post.commentItems) {
+      if (!Array.isArray(item.likedBy)) item.likedBy = [];
+    }
+  }
+  return db;
+}
+
+/** In-memory DB for exhibit hosting (disk may be read-only). */
+let memoryDb = null;
+let diskWritable = true;
+
+function loadSeedDb() {
+  try {
+    const seeded = normalizeDb(JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')));
+    // Do not ship usable password hashes in the repo; assign opaque hashes at boot.
+    // Operators set a password via the in-app flow (or a future locked reset).
+    for (const user of seeded.users) {
+      user.passwordHash = hashPassword(crypto.randomBytes(32).toString('hex'));
+      user.token = null;
+    }
+    return seeded;
+  } catch {
+    return emptyDb();
+  }
+}
+
+function canViewPost(db, post, me) {
+  const visibility = post.visibility ?? 'public';
+  if (visibility !== 'friends') return true;
+  if (!me) return false;
+  if (post.authorId === me.id) return true;
+  const author = db.users.find((item) => item.id === post.authorId);
+  if (!author) return false;
+  return areFriends(me, author);
+}
+
+function loadDb() {
+  if (memoryDb) return memoryDb;
+
+  let db = null;
+  try {
+    db = normalizeDb(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
+    if (db.users.length === 0) db = null;
+  } catch {
+    db = null;
+  }
+
+  if (!db) {
+    const seeded = loadSeedDb();
+    db = seeded.users.length ? seeded : emptyDb();
+  }
+
+  memoryDb = db;
+  // Best-effort persist on writable disks (local laptop); hosted deploys stay ephemeral.
+  saveDb(memoryDb);
+  return memoryDb;
+}
+
+function safePublicPath(urlPath) {
+  const decoded = decodeURIComponent(urlPath.split('?')[0] || '/');
+  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  const resolved = path.normalize(path.join(PUBLIC_DIR, relative));
+  if (!resolved.startsWith(PUBLIC_DIR)) return null;
+  return resolved;
+}
+
+function tryServeStatic(req, res, urlPath) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (!fs.existsSync(PUBLIC_DIR)) return false;
+
+  let filePath = safePublicPath(urlPath);
+  if (!filePath) return false;
+
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    // SPA fallback for client routes
+    filePath = path.join(PUBLIC_DIR, 'index.html');
+    if (!fs.existsSync(filePath)) return false;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const type = MIME[ext] || 'application/octet-stream';
+  const body = fs.readFileSync(filePath);
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': body.length,
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+  });
+  if (req.method !== 'HEAD') res.end(body);
+  else res.end();
+  return true;
 }
 
 function friendPreview(user) {
@@ -112,8 +221,18 @@ function ensureChat(db, a, b) {
 }
 
 function saveDb(db) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  memoryDb = db;
+  if (!diskWritable) return;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+  } catch (err) {
+    diskWritable = false;
+    console.warn(
+      'mypt: data directory is not writable — using in-memory store for this process (exhibit/demo OK; resets on restart).',
+      err && err.message ? err.message : err,
+    );
+  }
 }
 
 function hashPassword(password) {
@@ -151,9 +270,10 @@ function publicUser(user) {
     ownedItems: user.ownedItems,
     workoutLogs: user.workoutLogs ?? [],
     streakDate: user.streakDate ?? '',
-    equippedItem: user.equippedItem || 'jacket',
+    equippedItem: typeof user.equippedItem === 'string' ? user.equippedItem : '',
     weeklyBonusWeek: user.weeklyBonusWeek || '',
     nicknameChanges: user.nicknameChanges ?? 0,
+    outfitVersion: typeof user.outfitVersion === 'number' ? user.outfitVersion : 1,
   };
 }
 
@@ -169,10 +289,21 @@ function send(res, status, body) {
   res.end(json);
 }
 
+const MAX_BODY_BYTES = 1_500_000;
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8');
       if (!raw) return resolve({});
@@ -263,7 +394,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://localhost:${PORT}`);
 
   try {
-    if (req.method === 'GET' && (url.pathname === '/api/health' || url.pathname === '/')) {
+    if (req.method === 'GET' && url.pathname === '/api/health') {
+      return send(res, 200, { ok: true, static: fs.existsSync(PUBLIC_DIR) });
+    }
+
+    // Same-origin web bundle: serve Expo export for non-API routes
+    if (!url.pathname.startsWith('/api') && tryServeStatic(req, res, url.pathname)) {
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/') {
       return send(res, 200, { ok: true });
     }
 
@@ -282,6 +422,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: '닉네임은 1~12자로 입력해 주세요.' });
       }
       const db = loadDb();
+      if (db.users.length >= 200) {
+        return send(res, 503, { error: '지금은 새 계정을 만들 수 없어요.' });
+      }
       if (db.users.some((user) => user.username === username)) {
         return send(res, 409, { error: '이미 사용 중인 아이디예요.' });
       }
@@ -305,8 +448,9 @@ const server = http.createServer(async (req, res) => {
         survey: emptySurvey(),
         missions: defaultMissions,
         missionsDate: '',
-        ownedItems: ['jacket'],
-        equippedItem: 'jacket',
+        ownedItems: [],
+        equippedItem: '',
+        outfitVersion: 2,
         friendIds: [],
         token: null,
       });
@@ -363,7 +507,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const body = await readBody(req);
-      const fields = ['coins', 'level', 'xp', 'streakDays', 'characterId', 'onboarded', 'survey', 'missions', 'missionsDate', 'ownedItems', 'workoutLogs', 'streakDate', 'equippedItem', 'weeklyBonusWeek'];
+      const fields = ['coins', 'level', 'xp', 'streakDays', 'characterId', 'onboarded', 'survey', 'missions', 'missionsDate', 'ownedItems', 'workoutLogs', 'streakDate', 'equippedItem', 'weeklyBonusWeek', 'outfitVersion'];
       for (const key of fields) {
         if (body[key] !== undefined) user[key] = body[key];
       }
@@ -409,6 +553,7 @@ const server = http.createServer(async (req, res) => {
       const tab = url.searchParams.get('tab');
       const posts = db.posts
         .filter((post) => (tab ? post.tab === tab : true))
+        .filter((post) => canViewPost(db, post, me))
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((post) => publicPost(post, me));
       return send(res, 200, { posts });
@@ -477,7 +622,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === postLikeMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       post.likedBy = toggleId(post.likedBy, user.id);
       post.updatedAt = Date.now();
@@ -491,7 +636,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === commentsMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       if (req.method === 'GET') {
         return send(res, 200, { comments: post.commentItems.map((item) => publicComment(item, user)) });
@@ -524,7 +669,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const post = db.posts.find((item) => item.id === commentLikeMatch[1]);
-      if (!post) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
+      if (!post || !canViewPost(db, post, user)) return send(res, 404, { error: '게시물을 찾을 수 없어요.' });
       ensurePostSocial(post);
       const item = post.commentItems.find((row) => row.id === commentLikeMatch[2]);
       if (!item) return send(res, 404, { error: '댓글을 찾을 수 없어요.' });
@@ -750,7 +895,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Ensure exhibit demo accounts exist before accepting traffic
+loadDb();
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`mypt server http://localhost:${PORT}`);
   console.log(`phone / LAN   http://0.0.0.0:${PORT}`);
+  console.log(`data store    ${diskWritable ? DATA_FILE : 'in-memory (ephemeral)'}`);
+  if (fs.existsSync(PUBLIC_DIR)) {
+    console.log(`web static    ${PUBLIC_DIR}`);
+  } else {
+    console.log('web static    (missing — run npm run build)');
+  }
 });

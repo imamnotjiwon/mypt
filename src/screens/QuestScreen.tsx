@@ -189,7 +189,7 @@ export function QuestScreen() {
         <MissionRewardDialog
           character={getCharacter(characterId).body}
           coinReward={water?.coinReward ?? 200}
-          xpReward={water?.xpReward ?? 80}
+          xpReward={water?.xpReward ?? 120}
           level={level}
           currentXp={xp}
           xpAlreadyApplied

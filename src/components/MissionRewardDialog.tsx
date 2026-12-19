@@ -5,6 +5,7 @@ import { CoinMark } from './Marks';
 import { PrimaryButton } from './PrimaryButton';
 import { ProgressBar } from './ProgressBar';
 import { useAppInsets } from '../hooks/useAppInsets';
+import { XP_PER_LEVEL } from '../data/progress';
 import { colors, font, layout, radius, space } from '../theme';
 
 type Props = {
@@ -27,7 +28,7 @@ export function MissionRewardDialog({
   xpReward,
   level,
   currentXp,
-  maxXp = 1000,
+  maxXp = XP_PER_LEVEL,
   xpAlreadyApplied = false,
   kicker = '미션 성공 축하합니다!',
   title = '수고했습니다!',
