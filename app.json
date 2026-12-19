@@ -28,6 +28,7 @@
     },
     "android": {
       "package": "com.mypt.app",
+      "icon": "./assets/icon.png",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#4893BD",
