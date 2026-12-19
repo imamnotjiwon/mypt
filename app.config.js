@@ -40,6 +40,10 @@ module.exports = ({ config }) => {
           NSMotionUsageDescription: '걸음 수 측정을 위해 동작 및 피트니스 데이터 접근이 필요합니다.',
         },
       },
+      android: {
+        ...config.expo?.android,
+        package: config.expo?.android?.package || 'com.mypt.app',
+      },
       experiments: usePagesBase ? { baseUrl: '/mypt' } : {},
     },
   };

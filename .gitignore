@@ -47,3 +47,4 @@ server/data/*.json
 
 # public tunnel publish folder
 .api-publish/
+android/
