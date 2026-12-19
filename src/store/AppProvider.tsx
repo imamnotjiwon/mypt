@@ -104,7 +104,7 @@ type AppState = {
   closeCoinShop: () => void;
 };
 
-const STORAGE_KEY = 'mypt-state-v4';
+const STORAGE_KEY = 'mypt-state-v5';
 const OVERLAY_SCREENS: ScreenName[] = ['profile', 'profileEdit', 'dex', 'friends', 'pushup', 'cardio', 'chat', 'coinShop'];
 const AUTH_SCREENS: ScreenName[] = ['login', 'signup', 'findPassword'];
 const TAB_SCREENS: ScreenName[] = ['home', 'quest', 'exercise', 'shop', 'community'];
@@ -157,6 +157,21 @@ function asCharacterId(value: string): CharacterId {
   return CHARACTER_IDS.includes(value as CharacterId) ? (value as CharacterId) : 'otter';
 }
 
+const OUTFIT_VERSION = 2;
+
+function migrateStarterOutfit(user: api.RemoteUser): { ownedItems: string[]; equippedItem: string } {
+  const characterId = asCharacterId(user.characterId);
+  let owned = Array.isArray(user.ownedItems) ? [...user.ownedItems] : [];
+  if (!owned.includes(characterId)) owned.push(characterId);
+  let equipped = typeof user.equippedItem === 'string' ? user.equippedItem : '';
+  if (user.outfitVersion !== OUTFIT_VERSION) {
+    owned = owned.filter((id) => id !== 'jacket');
+    if (equipped === 'jacket') equipped = '';
+  }
+  if (equipped && equipped !== characterId && !owned.includes(equipped)) equipped = '';
+  return { ownedItems: owned, equippedItem: equipped };
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [screen, setScreen] = useState<ScreenName>('login');
@@ -183,8 +198,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [weeklyBonusWeek, setWeeklyBonusWeek] = useState('');
   const [pendingWeeklyReward, setPendingWeeklyReward] = useState<{ coins: number; xp: number } | null>(null);
   const weeklyAwardLock = useRef('');
-  const [ownedItems, setOwnedItems] = useState<string[]>(['jacket']);
-  const [equippedItem, setEquippedItem] = useState('jacket');
+  const [ownedItems, setOwnedItems] = useState<string[]>([]);
+  const [equippedItem, setEquippedItem] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const [userId, setUserId] = useState('');
   const [onboarded, setOnboarded] = useState(false);
@@ -219,14 +234,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setNicknameChanges(typeof user.nicknameChanges === 'number' ? user.nicknameChanges : 0);
     setActiveMissionId(null);
     setChatPeerId(null);
-    if (Array.isArray(user.ownedItems)) {
-      const next = user.ownedItems.includes('jacket') ? user.ownedItems : ['jacket', ...user.ownedItems];
-      setOwnedItems(next.includes(user.characterId) ? next : [...next, user.characterId]);
-    } else {
-      setOwnedItems(['jacket', user.characterId]);
-    }
-    const nextEquipped = typeof user.equippedItem === 'string' && user.equippedItem ? user.equippedItem : 'jacket';
-    setEquippedItem(nextEquipped);
+    const migrated = migrateStarterOutfit(user);
+    setOwnedItems(migrated.ownedItems);
+    setEquippedItem(migrated.equippedItem);
     setWeeklyBonusWeek(typeof user.weeklyBonusWeek === 'string' ? user.weeklyBonusWeek : '');
     weeklyAwardLock.current = typeof user.weeklyBonusWeek === 'string' ? user.weeklyBonusWeek : '';
     setPendingWeeklyReward(null);
@@ -265,6 +275,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (typeof saved.streakDate === 'string') setStreakDate(saved.streakDate);
         if (Array.isArray(saved.ownedItems)) setOwnedItems(saved.ownedItems);
         if (typeof saved.equippedItem === 'string') setEquippedItem(saved.equippedItem);
+        else setEquippedItem('');
         if (typeof saved.weeklyBonusWeek === 'string') setWeeklyBonusWeek(saved.weeklyBonusWeek);
         if (saved.previousTab) setPreviousTab(saved.previousTab);
         const nextScreen = saved.screen as ScreenName | undefined;
@@ -344,6 +355,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ownedItems,
           equippedItem,
           weeklyBonusWeek,
+          outfitVersion: OUTFIT_VERSION,
         })
         .catch(() => undefined);
     }
@@ -455,8 +467,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setWorkoutLogs([]);
         setActiveMissionId(null);
         setChatPeerId(null);
-        setOwnedItems(['jacket']);
-        setEquippedItem('jacket');
+        setOwnedItems([]);
+        setEquippedItem('');
         setWeeklyBonusWeek('');
         weeklyAwardLock.current = '';
         setPendingWeeklyReward(null);
@@ -574,7 +586,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addCoins: (amount) => setCoins((c) => Math.max(0, c + amount)),
       buyItem: (id, price) => {
         if (ownedItems.includes(id)) {
-          setEquippedItem(id);
+          setEquippedItem((current) => (current === id ? '' : id));
           return true;
         }
         if (coins < price) return false;
@@ -585,7 +597,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       equipItem: (id) => {
         if (!ownedItems.includes(id)) return;
-        setEquippedItem(id);
+        setEquippedItem((current) => (current === id ? '' : id));
       },
       openCoinShop: () => {
         setCoinShopReturn(screen === 'coinShop' ? coinShopReturn : screen);

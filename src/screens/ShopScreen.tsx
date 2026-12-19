@@ -161,7 +161,7 @@ export function ShopScreen() {
             openCoinShop();
           }}
           onBuy={() => {
-            if (buyItem(pending.id, pending.price)) equipItem(pending.id);
+            buyItem(pending.id, pending.price);
             setPendingId(null);
           }}
         />

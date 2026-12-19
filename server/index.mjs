@@ -270,9 +270,10 @@ function publicUser(user) {
     ownedItems: user.ownedItems,
     workoutLogs: user.workoutLogs ?? [],
     streakDate: user.streakDate ?? '',
-    equippedItem: user.equippedItem || 'jacket',
+    equippedItem: typeof user.equippedItem === 'string' ? user.equippedItem : '',
     weeklyBonusWeek: user.weeklyBonusWeek || '',
     nicknameChanges: user.nicknameChanges ?? 0,
+    outfitVersion: typeof user.outfitVersion === 'number' ? user.outfitVersion : 1,
   };
 }
 
@@ -447,8 +448,9 @@ const server = http.createServer(async (req, res) => {
         survey: emptySurvey(),
         missions: defaultMissions,
         missionsDate: '',
-        ownedItems: ['jacket'],
-        equippedItem: 'jacket',
+        ownedItems: [],
+        equippedItem: '',
+        outfitVersion: 2,
         friendIds: [],
         token: null,
       });
@@ -505,7 +507,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUserByToken(db, req);
       if (!user) return send(res, 401, { error: '로그인이 필요해요.' });
       const body = await readBody(req);
-      const fields = ['coins', 'level', 'xp', 'streakDays', 'characterId', 'onboarded', 'survey', 'missions', 'missionsDate', 'ownedItems', 'workoutLogs', 'streakDate', 'equippedItem', 'weeklyBonusWeek'];
+      const fields = ['coins', 'level', 'xp', 'streakDays', 'characterId', 'onboarded', 'survey', 'missions', 'missionsDate', 'ownedItems', 'workoutLogs', 'streakDate', 'equippedItem', 'weeklyBonusWeek', 'outfitVersion'];
       for (const key of fields) {
         if (body[key] !== undefined) user[key] = body[key];
       }

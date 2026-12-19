@@ -95,6 +95,7 @@ export type RemoteUser = {
   equippedItem?: string;
   weeklyBonusWeek?: string;
   nicknameChanges?: number;
+  outfitVersion?: number;
 };
 
 type ApiError = { error?: string };
